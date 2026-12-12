@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "policy": "43d7f7a847e875248ce66fc6e97019788c44d0dc69dff21c9ca361c65c5e162a",
+  "request": {
+    "weight": 3
+  },
+  "status": 200,
+  "response": {
+    "cents": 450
+  }
+}
