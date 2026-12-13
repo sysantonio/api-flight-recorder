@@ -20,3 +20,5 @@ Only JSON numbers, strings, booleans and nulls are retained. Nested unselected d
 The policy fingerprint is SHA-256 over the method, path and both sorted field lists. It catches accidental fixture reuse with a different configuration. Anyone editing a fixture can recompute it. Only load reviewed test data. Files are limited to 1 MiB, and Load checks the schema version, policy, status and allowed field sets.
 
 A recorder can be shared across goroutines. Use fresh requests and separate writers. Handler state, clocks and side effects remain the caller's responsibility. Real authentication, streaming, redirects across services, transport behavior and middleware that requires optional HTTP writer interfaces need separate tests.
+
+The fixture loader requires exactly the five canonical field names, rejects duplicate decoded keys (including Unicode-escaped equivalents), case aliases and duplicate keys in request/response selections. The on-disk fixture version and valid round-trip representation are unchanged.
