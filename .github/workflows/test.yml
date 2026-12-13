@@ -14,7 +14,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: test -z "$(gofmt -l .)"
+      - run: |
+          gofmt -d .
+          test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race -cover -v ./...
       - run: go run ./cmd/example

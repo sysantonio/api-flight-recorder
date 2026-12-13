@@ -217,7 +217,6 @@ func TestSavedQuote(t *testing.T) {
 	}
 }
 
-
 func TestLoadRejectsAmbiguousFixtureKeys(t *testing.T) {
 	rec := newRecorder(t, []string{"weight"}, []string{"cents"})
 	f, err := rec.Capture(reply(200, `{"cents":450}`), request(`{"weight":3}`))
@@ -239,7 +238,7 @@ func TestLoadRejectsAmbiguousFixtureKeys(t *testing.T) {
 		{"duplicate request", `"request": {`, `"request": {}, "request": {`},
 		{"duplicate selected input", `"weight": 3`, `"weight": 3, "weight": 4`},
 		{"duplicate selected output", `"cents": 450`, `"cents": 450, "cents": 451`},
-		{"null selection", `"weight": 3`, `"weight": {"nested": null}`},
+		{"nested selection", `"weight": 3`, `"weight": {"nested": null}`},
 		{"unknown root", `"status": 200`, `"status": 200, "extra": null`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
