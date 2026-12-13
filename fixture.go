@@ -102,14 +102,82 @@ func (r *Recorder) Load(rd io.Reader) (Fixture, error) {
 	if r.policy == "" || err != nil || len(raw) > fixtureLimit || !utf8.Valid(raw) {
 		return Fixture{}, errFixture
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	dec.DisallowUnknownFields()
+	fields, err := decodeObject(raw)
+	if err != nil || len(fields) != 5 {
+		return Fixture{}, errFixture
+	}
+	for _, key := range []string{"version", "policy", "request", "status", "response"} {
+		if _, ok := fields[key]; !ok {
+			return Fixture{}, errFixture
+		}
+	}
 	var data record
-	if dec.Decode(&data) != nil || dec.Decode(new(any)) != io.EOF ||
-		data.Version != 1 || data.Policy != r.policy || data.Status < 100 || data.Status > 599 ||
-		!valid(data.Request, r.route.RequestFields) || !valid(data.Response, r.route.ResponseFields) {
+	if json.Unmarshal(fields["version"], &data.Version) != nil ||
+		json.Unmarshal(fields["policy"], &data.Policy) != nil ||
+		json.Unmarshal(fields["status"], &data.Status) != nil ||
+		data.Version != 1 || data.Policy != r.policy || data.Status < 100 || data.Status > 599 {
+		return Fixture{}, errFixture
+	}
+	data.Request, err = decodeSelections(fields["request"], r.route.RequestFields)
+	if err != nil {
+		return Fixture{}, errFixture
+	}
+	data.Response, err = decodeSelections(fields["response"], r.route.ResponseFields)
+	if err != nil {
 		return Fixture{}, errFixture
 	}
 	return Fixture{data}, nil
+}
+
+// decodeObject checks the exact decoded key spelling before any struct/map
+// decoding can overwrite a duplicate or accept a case-insensitive alias.
+func decodeObject(raw []byte) (map[string]json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return nil, errFixture
+	}
+	fields := make(map[string]json.RawMessage)
+	for dec.More() {
+		token, err := dec.Token()
+		key, ok := token.(string)
+		if err != nil || !ok {
+			return nil, errFixture
+		}
+		if _, exists := fields[key]; exists {
+			return nil, errFixture
+		}
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return nil, errFixture
+		}
+		fields[key] = value
+	}
+	if t, err := dec.Token(); err != nil || t != json.Delim('}') || dec.Decode(new(any)) != io.EOF {
+		return nil, errFixture
+	}
+	return fields, nil
+}
+
+func decodeSelections(raw []byte, allowed []string) (map[string]any, error) {
+	fields, err := decodeObject(raw)
+	if err != nil {
+		return nil, errFixture
+	}
+	values := make(map[string]any, len(fields))
+	for key, rawValue := range fields {
+		if !slices.Contains(allowed, key) {
+			return nil, errFixture
+		}
+		dec := json.NewDecoder(bytes.NewReader(rawValue))
+		dec.UseNumber()
+		var value any
+		if err := dec.Decode(&value); err != nil {
+			return nil, errFixture
+		}
+		values[key] = value
+	}
+	if !valid(values, allowed) {
+		return nil, errFixture
+	}
+	return values, nil
 }

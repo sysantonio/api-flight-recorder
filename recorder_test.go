@@ -216,3 +216,43 @@ func TestSavedQuote(t *testing.T) {
 		t.Fatalf("unexpected changes %v, %v", changes, err)
 	}
 }
+
+
+func TestLoadRejectsAmbiguousFixtureKeys(t *testing.T) {
+	rec := newRecorder(t, []string{"weight"}, []string{"cents"})
+	f, err := rec.Capture(reply(200, `{"cents":450}`), request(`{"weight":3}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved bytes.Buffer
+	if err := rec.Save(&saved, f); err != nil {
+		t.Fatal(err)
+	}
+	raw := saved.String()
+	for _, tc := range []struct {
+		name, from, to string
+	}{
+		{"duplicate status", `"status": 200`, `"status": 200, "status": 201`},
+		{"escaped duplicate", `"status": 200`, `"status": 200, "st\u0061tus": 201`},
+		{"case alias", `"status": 200`, `"Status": 200`},
+		{"case duplicate", `"status": 200`, `"status": 200, "STATUS": 201`},
+		{"duplicate request", `"request": {`, `"request": {}, "request": {`},
+		{"duplicate selected input", `"weight": 3`, `"weight": 3, "weight": 4`},
+		{"duplicate selected output", `"cents": 450`, `"cents": 450, "cents": 451`},
+		{"null selection", `"weight": 3`, `"weight": {"nested": null}`},
+		{"unknown root", `"status": 200`, `"status": 200, "extra": null`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := strings.Replace(raw, tc.from, tc.to, 1)
+			if candidate == raw {
+				t.Fatal("invalid fixture test")
+			}
+			if _, err := rec.Load(strings.NewReader(candidate)); err == nil {
+				t.Fatal("accepted ambiguous or unsupported fixture")
+			}
+		})
+	}
+	if _, err := rec.Load(strings.NewReader(raw)); err != nil {
+		t.Fatal("rejected valid fixture", err)
+	}
+}
